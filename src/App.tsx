@@ -11,7 +11,7 @@ import { FriendsView } from './components/FriendsView.tsx';
 import { UpdateBanner } from './components/UpdateBanner.tsx';
 import { Welcome } from './components/Welcome.tsx';
 
-type Panel = { kind: 'item'; id: string } | { kind: 'new' } | { kind: 'stack' } | { kind: 'settings' } | null;
+type Panel = { kind: 'item'; id: string } | { kind: 'new' } | { kind: 'consider' } | { kind: 'stack' } | { kind: 'settings' } | null;
 
 export function App() {
   const [state, setState] = useState<State | null>(null);
@@ -49,6 +49,7 @@ export function App() {
 
   const active = useMemo(() => state?.items.filter((i) => i.status === 'active') ?? [], [state]);
   const stopped = useMemo(() => state?.items.filter((i) => i.status === 'stopped') ?? [], [state]);
+  const considering = useMemo(() => state?.items.filter((i) => i.status === 'considering') ?? [], [state]);
 
   const totals = useMemo(() => {
     const costs = active.map(dailyCost);
@@ -157,6 +158,7 @@ export function App() {
             {latestStack?.status === 'running' && <span className="dot running" />}
           </button>
           <button onClick={() => setPanel({ kind: 'settings' })}>Settings</button>
+          <button onClick={() => setPanel({ kind: 'consider' })}>Research a product</button>
           <button className="primary" onClick={() => setPanel({ kind: 'new' })}>Add item</button>
         </div>
       </header>
@@ -191,6 +193,21 @@ export function App() {
         {section('am', 'Morning')}
         {section('pm', 'Evening')}
       </main>
+
+      {considering.length > 0 && (
+        <section className="section">
+          <h2>
+            Considering <span className="count">{considering.length}</span>
+            <span className="section-cost">Not in your totals or shared</span>
+          </h2>
+          <ul className="rows">
+            {considering.map((item) => (
+              <ItemRow key={item.id} item={item} settings={state.settings} report={latestByItem.get(item.id)}
+                onOpen={() => setPanel({ kind: 'item', id: item.id })} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {unscheduled.length > 0 && (
         <section className="section">
@@ -229,8 +246,9 @@ export function App() {
       {panel && (
         <div className="scrim" onClick={() => setPanel(null)}>
           <aside className="panel" onClick={(e) => e.stopPropagation()}>
-            {panel.kind === 'new' && (
+            {(panel.kind === 'new' || panel.kind === 'consider') && (
               <ItemPanel
+                considering={panel.kind === 'consider'}
                 settings={state.settings}
                 reports={[]}
                 onClose={() => setPanel(null)}

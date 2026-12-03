@@ -164,7 +164,11 @@ async function startItemResearch(item: Item) {
     status: 'running',
   };
   await store.saveReport(report);
-  enqueue(() => run(report, () => researchItem(item)));
+  // A product you're considering is researched against what you already take.
+  const stack = item.status === 'considering'
+    ? (await store.listItems()).filter((i) => i.status === 'active')
+    : [];
+  enqueue(() => run(report, () => researchItem(item, stack)));
   return report;
 }
 

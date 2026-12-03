@@ -70,7 +70,8 @@ export interface Item {
   notes?: string;
   testing: Testing;
   research?: Research;
-  status: 'active' | 'stopped';
+  /** considering = a product you're researching but don't take yet. */
+  status: 'active' | 'stopped' | 'considering';
   startedAt?: string;
   stoppedAt?: string;
   stopReason?: string;

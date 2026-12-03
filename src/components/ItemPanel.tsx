@@ -18,9 +18,11 @@ interface Props {
   onClose: () => void;
   /** Called after any change. `saved` is undefined when the item was deleted. */
   onChanged: (saved?: Item) => Promise<void> | void;
+  /** New item is a product you're considering: researched as soon as it's saved. */
+  considering?: boolean;
 }
 
-export function ItemPanel({ item, settings, reports, onClose, onChanged }: Props) {
+export function ItemPanel({ item, settings, reports, onClose, onChanged, considering }: Props) {
   const [editing, setEditing] = useState(!item);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,15 +59,23 @@ export function ItemPanel({ item, settings, reports, onClose, onChanged }: Props
     return (
       <div className="panel-body">
         <div className="panel-head">
-          <h2>{item ? `Edit ${item.name}` : 'Add to your stack'}</h2>
+          <h2>{item ? `Edit ${item.name}` : considering ? 'Research a product' : 'Add to your stack'}</h2>
           <button className="ghost" onClick={item ? () => setEditing(false) : onClose}>Cancel</button>
         </div>
+        {considering && !item && (
+          <p className="muted small">
+            Add what you're thinking of buying. Claude researches it right away, including how it fits with what you
+            already take. It won't count toward your costs or be shared until you start taking it.
+          </p>
+        )}
         <ItemForm
           item={item}
           settings={settings}
+          considering={considering}
           onSave={(draft) =>
             act(async () => {
               const saved = item ? await api.updateItem({ ...item, ...draft }) : await api.createItem(draft);
+              if (!item && saved.status === 'considering') await api.researchItem(saved.id);
               setEditing(false);
               await onChanged(saved);
             })
@@ -127,9 +137,16 @@ export function ItemPanel({ item, settings, reports, onClose, onChanged }: Props
           {running ? 'Researching…' : item.research ? 'Re-research with Claude' : 'Research with Claude'}
         </button>
         <button onClick={() => setEditing(true)}>Edit</button>
-        {item.status === 'active'
-          ? <button onClick={stop}>Stop taking</button>
-          : <button onClick={restart}>Start again</button>}
+        {item.status === 'active' && <button onClick={stop}>Stop taking</button>}
+        {item.status === 'stopped' && <button onClick={restart}>Start again</button>}
+        {item.status === 'considering' && <>
+          <button onClick={restart}>Start taking</button>
+          <button className="danger" onClick={() => act(async () => {
+            if (!confirm(`Remove ${item.name}? Its research reports stay in your data folder.`)) return;
+            await api.deleteItem(item.id);
+            await onChanged(undefined);
+          })}>Remove</button>
+        </>}
       </div>
       {error && <p className="error">{error}</p>}
 
@@ -173,7 +190,10 @@ export function ItemPanel({ item, settings, reports, onClose, onChanged }: Props
         </div>
       )}
 
-      <Glance item={item} chat={chat} onAsk={() => dockRef.current?.focus()} />
+      <Glance item={item} chat={chat} onAsk={() => dockRef.current?.focus()}
+        onSavePrice={(price, servingsPerContainer) => act(async () => {
+          await onChanged(await api.updateItem({ ...item, price, servingsPerContainer }));
+        })} />
 
       <dl className="facts">
         <div><dt>Dose</dt><dd>{item.dose || '—'}</dd></div>
@@ -187,7 +207,7 @@ export function ItemPanel({ item, settings, reports, onClose, onChanged }: Props
           <dd>{item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.store || 'Link'}</a> : item.store || '—'}</dd>
         </div>
         <div><dt>Since</dt><dd>{date(item.startedAt) || '—'}</dd></div>
-        <div><dt>Friends see it</dt><dd>{shouldShare(item, settings) ? 'Yes' : 'No'}</dd></div>
+        <div><dt>Friends see it</dt><dd>{item.status !== 'considering' && shouldShare(item, settings) ? 'Yes' : 'No'}</dd></div>
       </dl>
 
       <section className="block">

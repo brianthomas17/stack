@@ -124,12 +124,20 @@ const RULES = `Rules:
 - Amazon product pages often block fetching. If so, find the product on the brand's site or use the listing title in the URL.
 - This is informational, not medical advice. Do not tell anyone to stop a prescription; suggest discussing with their doctor.`;
 
-export function itemPrompt(item: Item) {
-  return `You are researching one item in someone's daily supplement stack.
+export function itemPrompt(item: Item, stack: Item[] = []) {
+  const considering = item.status === 'considering';
+  const intro = considering
+    ? `Someone is deciding whether to buy and start taking this product. They don't take it yet.`
+    : `You are researching one item in someone's daily supplement stack.`;
+  const stackNote = considering && stack.length
+    ? `\nWhat they already take: ${stack.map((i) => [i.name, i.brand, i.dose].filter(Boolean).join(', ')).join('; ')}.
+Also tell them whether it interacts with, duplicates, or would be better instead of anything they already take. Put interactions and overlaps in red flags.\n`
+    : '';
+  return `${intro}
 
 ${describe(item)}
-
-Start with a one-sentence verdict that says what to do, e.g. "Keep it, but switch to an Informed Choice certified brand" or "Worth taking; this product is a good pick".
+${stackNote}
+Start with a one-sentence verdict that says what to do${considering ? ', e.g. "Worth adding; this product is a good pick" or "Skip it; the evidence is thin"' : ', e.g. "Keep it, but switch to an Informed Choice certified brand" or \"Worth taking; this product is a good pick\"'}.
 
 Find out:
 1. What the evidence says about it (benefits worth having, strength of evidence), and a concise evidence-based "why" they might take it.
@@ -163,5 +171,6 @@ function structured<T>(schema: object, prompt: string) {
   }).then((r) => r.structured as T);
 }
 
-export const researchItem = (item: Item) => structured<ItemFindings>(itemSchema, itemPrompt(item));
+export const researchItem = (item: Item, stack: Item[] = []) =>
+  structured<ItemFindings>(itemSchema, itemPrompt(item, stack));
 export const researchStack = (items: Item[]) => structured<StackFindings>(stackSchema, stackPrompt(items));

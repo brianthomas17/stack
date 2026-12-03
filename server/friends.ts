@@ -60,7 +60,8 @@ async function call<T>(server: string, method: string, pathname: string, key?: s
 /** Exactly what friends will see: shared items only, and never your private notes. */
 export async function buildProfile(): Promise<Profile> {
   const [settings, items] = await Promise.all([store.getSettings(), store.listItems()]);
-  const shared = items.filter((i) => shouldShare(i, settings));
+  // Products you're only considering stay private.
+  const shared = items.filter((i) => i.status !== 'considering' && shouldShare(i, settings));
   const out: SharedItem[] = await Promise.all(shared.map(async (i) => {
     const chat = await store.getChat(i.id);
     return {
@@ -79,7 +80,7 @@ export async function buildProfile(): Promise<Profile> {
       verdict: i.research?.verdict,
       redFlags: (i.research?.redFlags ?? []).map((f) => ({ title: f.title, severity: f.severity })),
       takeaways: chat.learnings?.takeaways ?? [],
-      status: i.status,
+      status: i.status as 'active' | 'stopped',
       stopReason: i.stopReason,
       startedAt: i.startedAt,
     };

@@ -6,13 +6,14 @@ interface Props {
   settings: Settings;
   onSave: (draft: Partial<Item>) => void;
   onDelete?: () => void;
+  considering?: boolean;
 }
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 
-export function ItemForm({ item, settings, onSave, onDelete }: Props) {
+export function ItemForm({ item, settings, onSave, onDelete, considering }: Props) {
   const [d, setD] = useState<Partial<Item>>(
-    item ?? { kind: 'supplement', timing: ['am'], servingsPerDay: 1, status: 'active' },
+    item ?? { kind: 'supplement', timing: ['am'], servingsPerDay: 1, status: considering ? 'considering' : 'active' },
   );
   const set = <K extends keyof Item>(k: K, v: Item[K] | undefined) => setD((p) => ({ ...p, [k]: v }));
 
@@ -76,26 +77,28 @@ export function ItemForm({ item, settings, onSave, onDelete }: Props) {
           onChange={(e) => set('servingsPerContainer', num(e.target.value))} /></label>
       </div>
 
-      <label>Why I take it
+      <label>{d.status === 'considering' ? "Why I'm considering it" : 'Why I take it'}
         <textarea rows={3} value={d.why ?? ''} onChange={(e) => set('why', e.target.value)} />
       </label>
       <label>Notes
         <textarea rows={2} value={d.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
       </label>
 
-      <label>Share with friends
-        <select
-          value={d.share === undefined ? 'default' : d.share ? 'yes' : 'no'}
-          onChange={(e) => set('share', e.target.value === 'default' ? undefined : e.target.value === 'yes')}
-        >
-          <option value="default">Default ({shareDefault ? 'shared' : 'private'})</option>
-          <option value="yes">Shared</option>
-          <option value="no">Private</option>
-        </select>
-      </label>
+      {d.status !== 'considering' && (
+        <label>Share with friends
+          <select
+            value={d.share === undefined ? 'default' : d.share ? 'yes' : 'no'}
+            onChange={(e) => set('share', e.target.value === 'default' ? undefined : e.target.value === 'yes')}
+          >
+            <option value="default">Default ({shareDefault ? 'shared' : 'private'})</option>
+            <option value="yes">Shared</option>
+            <option value="no">Private</option>
+          </select>
+        </label>
+      )}
 
       <div className="toolbar">
-        <button className="primary" type="submit">Save</button>
+        <button className="primary" type="submit">{considering && !item ? 'Save and research' : 'Save'}</button>
         {onDelete && <button type="button" className="danger" onClick={onDelete}>Delete</button>}
       </div>
     </form>
