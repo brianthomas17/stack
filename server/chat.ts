@@ -1,6 +1,6 @@
 import type { Chat, Item, Learnings } from '../shared/types.ts';
 import { askClaude } from './claude.ts';
-import { describe } from './research.ts';
+import { describe, stackLine } from './research.ts';
 import * as store from './store.ts';
 
 // Each message is a fresh `claude -p` call with the conversation replayed in the
@@ -8,7 +8,10 @@ import * as store from './store.ts';
 
 const HISTORY_LIMIT = 30;
 
-function context(item: Item, chat: Chat, stack: Item[], aboutMe?: string) {
+function context(item: Item, chat: Chat, others: Item[], aboutMe?: string) {
+  const stack = others.filter((i) => i.status === 'active');
+  const considering = others.filter((i) => i.status === 'considering');
+  const stopped = others.filter((i) => i.status === 'stopped');
   const r = item.research;
   return [
     'You are a knowledgeable, plain-spoken guide helping someone understand a supplement or medication in their daily stack.',
@@ -22,7 +25,9 @@ function context(item: Item, chat: Chat, stack: Item[], aboutMe?: string) {
     r && `\nPrevious research verdict: ${r.verdict}\nSummary: ${r.summary}\nTypical dose: ${r.typicalDose}\nTheir dose: ${r.doseAssessment}` +
       (r.redFlags.length ? `\nRed flags found: ${r.redFlags.map((f) => `${f.title} (${f.severity})`).join('; ')}` : ''),
     item.testing.status !== 'unknown' && `Third-party testing: ${item.testing.status}${item.testing.certifications.length ? ` (${item.testing.certifications.join(', ')})` : ''}`,
-    stack.length > 0 && `\nThe rest of their active stack: ${stack.map((i) => [i.name, i.dose, i.timing.join('/').toUpperCase()].filter(Boolean).join(', ')).join('; ')}`,
+    stack.length > 0 && `\nEverything else they take, with all details the app has. Use these; don't ask them to repeat brands or products:\n${stack.map(stackLine).join('\n')}`,
+    considering.length > 0 && `\nProducts they're considering but don't take yet:\n${considering.map(stackLine).join('\n')}`,
+    stopped.length > 0 && `\nThings they stopped taking: ${stopped.map((i) => `${i.name}${i.brand ? ` (${i.brand})` : ''}${i.stopReason ? `: ${i.stopReason}` : ''}`).join('; ')}`,
     chat.learnings && `\nWhat they've learned so far: ${chat.learnings.summary}\n${chat.learnings.takeaways.map((t) => `- ${t}`).join('\n')}`,
   ].filter(Boolean).join('\n');
 }
@@ -78,7 +83,7 @@ export async function sendMessage(item: Item, text: string): Promise<Chat> {
 
 async function reply(item: Item) {
   let chat = await store.getChat(item.id);
-  const stack = (await store.listItems()).filter((i) => i.status === 'active' && i.id !== item.id);
+  const stack = (await store.listItems()).filter((i) => i.id !== item.id);
   try {
     const { text } = await askClaude(
       `Conversation so far:\n\n${transcript(chat)}\n\nReply to their latest message.`,

@@ -115,6 +115,23 @@ export function describe(item: Item) {
   ].filter(Boolean).join('\n');
 }
 
+/** One line per item with everything the app knows, for when Claude needs the whole stack in view. */
+export function stackLine(i: Item) {
+  const parts = [
+    [i.brand, i.product].filter(Boolean).join(' ') || 'brand not recorded',
+    i.dose && `dose ${i.dose}${i.servingsPerDay !== 1 ? ` x${i.servingsPerDay}/day` : ''}`,
+    i.store && `from ${i.store}`,
+    i.url && `link ${i.url}`,
+    i.price && i.servingsPerContainer && `$${i.price} for ${i.servingsPerContainer} servings`,
+    `third-party testing: ${i.testing.status}${i.testing.certifications.length ? ` (${i.testing.certifications.join(', ')})` : ''}`,
+    i.research?.verdict && `research verdict: ${i.research.verdict}`,
+    i.research?.redFlags.length && `red flags: ${i.research.redFlags.map((f) => `${f.title} (${f.severity})`).join('; ')}`,
+    i.why && `why: ${i.why.slice(0, 300)}`,
+  ].filter(Boolean);
+  const when = i.timing.map((t) => t.toUpperCase()).join('/') || 'no time set';
+  return `- ${i.name} [${i.kind}, ${when}]: ${parts.join('; ')}`;
+}
+
 const RULES = `Rules:
 - Search the web. Do not rely on memory for anything time-sensitive (recalls, certifications, prices, lawsuits, FDA warning letters).
 - Every evidence claim needs at least one source URL. Prefer meta-analyses, RCTs, PubMed, Examine.com, NIH ODS.
