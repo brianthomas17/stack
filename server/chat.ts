@@ -8,13 +8,14 @@ import * as store from './store.ts';
 
 const HISTORY_LIMIT = 30;
 
-function context(item: Item, chat: Chat, stack: Item[]) {
+function context(item: Item, chat: Chat, stack: Item[], aboutMe?: string) {
   const r = item.research;
   return [
     'You are a knowledgeable, plain-spoken guide helping someone understand a supplement or medication in their daily stack.',
     'Teach: explain mechanisms, evidence quality, dosing, timing, interactions and trade-offs. Be concise and conversational; use short paragraphs or bullets.',
     'Search the web when a question depends on current or specific facts, and cite links when you do.',
     'This is education, not medical advice. Never tell them to stop or change a prescription; suggest raising it with their doctor.',
+    aboutMe?.trim() && `Their standing preferences (apply these): ${aboutMe.trim()}`,
     '',
     'The item:',
     describe(item),
@@ -82,7 +83,7 @@ async function reply(item: Item) {
     const { text } = await askClaude(
       `Conversation so far:\n\n${transcript(chat)}\n\nReply to their latest message.`,
       {
-        systemPrompt: context(item, chat, stack),
+        systemPrompt: context(item, chat, stack, (await store.getSettings()).aboutMe),
         tools: ['WebSearch', 'WebFetch'],
         model: process.env.STACK_CHAT_MODEL,
       },

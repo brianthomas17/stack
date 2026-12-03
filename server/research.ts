@@ -1,5 +1,5 @@
 import { askClaude } from './claude.ts';
-import type { Item, ItemFindings, StackFindings } from '../shared/types.ts';
+import type { Chat, Item, ItemFindings, StackFindings } from '../shared/types.ts';
 
 // Research runs through the local Claude Code CLI, so it uses your existing
 // Claude login: no API key, and nothing runs that you haven't started.
@@ -124,7 +124,32 @@ const RULES = `Rules:
 - Amazon product pages often block fetching. If so, find the product on the brand's site or use the listing title in the URL.
 - This is informational, not medical advice. Do not tell anyone to stop a prescription; suggest discussing with their doctor.`;
 
-export function itemPrompt(item: Item, stack: Item[] = []) {
+/** What research should carry forward: your standing preferences and what you've discussed with Claude. */
+export interface ResearchContext {
+  aboutMe?: string;
+  chat?: Chat;
+}
+
+const RECENT_MESSAGES = 8;
+
+function contextNote({ aboutMe, chat }: ResearchContext) {
+  const parts: string[] = [];
+  if (aboutMe?.trim()) parts.push(`Their standing preferences (apply these): ${aboutMe.trim()}`);
+  const l = chat?.learnings;
+  if (l) {
+    parts.push(`From their earlier conversations about this item: ${l.summary}` +
+      (l.takeaways.length ? `\nWhat they've learned:\n${l.takeaways.map((t) => `- ${t}`).join('\n')}` : '') +
+      (l.openQuestions.length ? `\nStill open (answer these if you can):\n${l.openQuestions.map((t) => `- ${t}`).join('\n')}` : ''));
+  }
+  const recent = chat?.messages.slice(-RECENT_MESSAGES) ?? [];
+  if (recent.length) {
+    parts.push(`Their most recent chat about it, which may state preferences or decisions to honor:\n` +
+      recent.map((m) => `${m.role === 'user' ? 'Them' : 'Claude'}: ${m.text.slice(0, 1200)}`).join('\n\n'));
+  }
+  return parts.length ? `\n${parts.join('\n\n')}\n` : '';
+}
+
+export function itemPrompt(item: Item, stack: Item[] = [], ctx: ResearchContext = {}) {
   const considering = item.status === 'considering';
   const intro = considering
     ? `Someone is deciding whether to buy and start taking this product. They don't take it yet.`
@@ -136,7 +161,7 @@ Also tell them whether it interacts with, duplicates, or would be better instead
   return `${intro}
 
 ${describe(item)}
-${stackNote}
+${stackNote}${contextNote(ctx)}
 Start with a one-sentence verdict that says what to do${considering ? ', e.g. "Worth adding; this product is a good pick" or "Skip it; the evidence is thin"' : ', e.g. "Keep it, but switch to an Informed Choice certified brand" or \"Worth taking; this product is a good pick\"'}.
 
 Find out:
@@ -150,11 +175,11 @@ ${item.kind !== 'supplement' ? '\nThis is a medication, so skip alternatives and
 ${RULES}`;
 }
 
-export function stackPrompt(items: Item[]) {
+export function stackPrompt(items: Item[], ctx: ResearchContext = {}) {
   return `You are reviewing someone's whole daily stack for interactions. It includes supplements and possibly prescription or OTC medications.
 
 ${items.map((i, n) => `--- Item ${n + 1} ---\n${describe(i)}`).join('\n\n')}
-
+${contextNote({ aboutMe: ctx.aboutMe })}
 Find:
 1. Interactions between any of these items (supplement-supplement and supplement-drug), with severity and what to do about it. Use the item names exactly as given.
 2. Timing suggestions (AM vs PM, with food, spacing items that compete for absorption).
@@ -171,6 +196,7 @@ function structured<T>(schema: object, prompt: string) {
   }).then((r) => r.structured as T);
 }
 
-export const researchItem = (item: Item, stack: Item[] = []) =>
-  structured<ItemFindings>(itemSchema, itemPrompt(item, stack));
-export const researchStack = (items: Item[]) => structured<StackFindings>(stackSchema, stackPrompt(items));
+export const researchItem = (item: Item, stack: Item[] = [], ctx: ResearchContext = {}) =>
+  structured<ItemFindings>(itemSchema, itemPrompt(item, stack, ctx));
+export const researchStack = (items: Item[], ctx: ResearchContext = {}) =>
+  structured<StackFindings>(stackSchema, stackPrompt(items, ctx));

@@ -25,6 +25,13 @@ export function SettingsPanel({ settings, onClose, onChanged }: Props) {
         <label>Your name (shown to friends)
           <input value={s.displayName} onChange={(e) => setS({ ...s, displayName: e.target.value })} />
         </label>
+        <label>What Claude should know about you
+          <textarea rows={4} value={s.aboutMe ?? ''} onChange={(e) => setS({ ...s, aboutMe: e.target.value })}
+            placeholder={'e.g. Prefer Amazon Prime to save on shipping. Budget-conscious. I lift 4x a week.'} />
+        </label>
+        <p className="muted small" style={{ marginTop: -6 }}>
+          Applied to every research run and chat, so you don't have to repeat yourself.
+        </p>
         <label className="check">
           <input type="checkbox" checked={s.shareMedsByDefault}
             onChange={(e) => setS({ ...s, shareMedsByDefault: e.target.checked })} />
@@ -32,7 +39,7 @@ export function SettingsPanel({ settings, onClose, onChanged }: Props) {
         </label>
         <p className="muted small">
           Supplements are shared by default. Any item can override this from its Edit screen.
-          Sharing with friends is coming next; nothing leaves your computer yet.
+          Only items marked shared are published to your friends group.
         </p>
         <div className="toolbar"><button className="primary" type="submit">Save</button></div>
       </form>

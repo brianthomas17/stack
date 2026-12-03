@@ -168,7 +168,9 @@ async function startItemResearch(item: Item) {
   const stack = item.status === 'considering'
     ? (await store.listItems()).filter((i) => i.status === 'active')
     : [];
-  enqueue(() => run(report, () => researchItem(item, stack)));
+  // Carry forward your preferences and what you've discussed about this item.
+  const [settings, chat] = await Promise.all([store.getSettings(), store.getChat(item.id)]);
+  enqueue(() => run(report, () => researchItem(item, stack, { aboutMe: settings.aboutMe, chat })));
   return report;
 }
 
@@ -204,7 +206,8 @@ app.post('/api/stack/research', wrap(async (_req, res) => {
     status: 'running',
   };
   await store.saveReport(report);
-  enqueue(() => run(report, () => researchStack(items)));
+  const { aboutMe } = await store.getSettings();
+  enqueue(() => run(report, () => researchStack(items, { aboutMe })));
   res.status(202).json(report);
 }));
 

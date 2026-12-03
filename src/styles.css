@@ -342,3 +342,18 @@ button.link.danger { color: var(--bad); }
 .add-price label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
 .add-price input { width: 84px; padding: 4px 8px; }
 .add-price button { padding: 4px 10px; font-size: 13px; }
+
+.dock-preview {
+  border: none;
+  background: none;
+  text-align: left;
+  display: block;
+  padding: 0 16px 2px;
+  font-size: 13px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+.dock-preview:hover:not(:disabled) { background: none; color: var(--accent); }

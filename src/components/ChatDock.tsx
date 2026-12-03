@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Keyb
 import type { Chat, Item } from '../../shared/types.ts';
 import { api } from '../api.ts';
 import { Markdown } from './Markdown.tsx';
+import { ago } from '../format.ts';
 
 interface Props {
   item: Item;
@@ -73,12 +74,20 @@ export const ChatDock = forwardRef<ChatDockHandle, Props>(function ChatDock({ it
     }
   };
 
+  // When collapsed, show where you left off so saved history is obvious.
+  const last = [...messages].reverse().find((m) => m.role === 'assistant');
+  const preview = last?.text.replace(/^\s*[-*\d.]+\s+/gm, '').replace(/[#*_`>\[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+
   return (
     <div className={`dock ${open ? 'open' : ''}`}>
       <div className="dock-head">
         <button className="dock-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <span className="dock-title">Chat with Claude</span>
-          {messages.length > 0 && <span className="muted small">{messages.length} messages</span>}
+          <span className="dock-title">{!open && messages.length ? 'Continue conversation' : 'Chat with Claude'}</span>
+          {messages.length > 0 && (
+            <span className="muted small">
+              {messages.length} messages · {ago(messages[messages.length - 1].at)}
+            </span>
+          )}
           {pending && <span className="dot running" />}
           <span className="dock-chevron" aria-hidden>{open ? '▾' : '▴'}</span>
         </button>
@@ -86,6 +95,12 @@ export const ChatDock = forwardRef<ChatDockHandle, Props>(function ChatDock({ it
           <button className="link small" onClick={clear} disabled={pending}>Clear</button>
         )}
       </div>
+
+      {!open && preview && (
+        <button className="dock-preview" onClick={() => setOpen(true)}>
+          <span className="muted small">Claude: </span>{preview}{last!.text.length > 160 ? '…' : ''}
+        </button>
+      )}
 
       {open && (
         <div className="dock-messages">

@@ -83,6 +83,8 @@ export interface Settings {
   displayName: string;
   /** Share prescriptions and OTC meds by default. Each item can still override. */
   shareMedsByDefault: boolean;
+  /** Preferences Claude applies to every research run and chat, e.g. "prefer Amazon Prime". */
+  aboutMe?: string;
 }
 
 /** What a research run proposes. Nothing is applied until you accept it. */
